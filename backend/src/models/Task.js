@@ -8,6 +8,12 @@ const taskSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true
+    },
     title: {
       type: String,
       required: [true, "Title is required"],
@@ -22,9 +28,22 @@ const taskSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "in-progress", "completed"],
+      enum: ["todo", "pending", "in-progress", "completed", "overdue"],
       default: "pending"
-    }
+    },
+    startDate: { type: Date, default: null },
+    endDate: { type: Date, default: null },
+    comments: [{
+      body: { type: String, trim: true, maxlength: 1000, required: true },
+      author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      createdAt: { type: Date, default: Date.now }
+    }],
+    attachments: [{
+      name: { type: String, trim: true, maxlength: 160, required: true },
+      url: { type: String, trim: true, maxlength: 2000, required: true },
+      addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      createdAt: { type: Date, default: Date.now }
+    }]
   },
   { timestamps: true }
 );
@@ -33,4 +52,3 @@ taskSchema.index({ user: 1, createdAt: -1 });
 taskSchema.index({ title: "text", description: "text" });
 
 module.exports = mongoose.model("Task", taskSchema);
-

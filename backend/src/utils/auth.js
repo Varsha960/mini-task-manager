@@ -10,9 +10,9 @@ function serializeUser(user) {
   return {
     id: user._id.toString(),
     name: user.name,
-    email: user.email
+    email: user.email,
+    role: user.role
   };
 }
 
 module.exports = { signToken, serializeUser };
-

@@ -1,16 +1,24 @@
-import { CheckCircle2, Clock3, ListTodo, LogOut, Search, TimerReset } from "lucide-react";
+import { ListTodo, LogOut, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import api from "../api/client";
 import TaskForm from "../components/TaskForm";
 import TaskList from "../components/TaskList";
+import MemberInvite from "../components/MemberInvite";
+import UserManager from "../components/UserManager";
+import NotificationBell from "../components/NotificationBell";
 import { useAuth } from "../context/AuthContext";
 import { useDebounce } from "../hooks/useDebounce";
+import TaskSummary from "../components/TaskSummary";
+import TeamProductivity from "../components/TeamProductivity";
 
-const emptyForm = { title: "", description: "", status: "pending" };
+const emptyForm = { title: "", description: "", status: "pending", assignedTo: "", startDate: "", endDate: "" };
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
+  const isAdmin = user.role === "ADMIN";
   const [tasks, setTasks] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [editingTask, setEditingTask] = useState(null);
   const [status, setStatus] = useState("all");
@@ -28,7 +36,7 @@ export default function Dashboard() {
         acc[task.status] += 1;
         return acc;
       },
-      { pending: 0, "in-progress": 0, completed: 0 }
+      { todo: 0, pending: 0, "in-progress": 0, completed: 0 }
     );
   }, [tasks]);
 
@@ -52,9 +60,36 @@ export default function Dashboard() {
     }
   }
 
+  async function fetchMembers() {
+    try {
+      const { data } = await api.get("/users");
+      setMembers(data.members);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load team members");
+    }
+  }
+
+  async function fetchAnalytics() {
+    try {
+      const { data } = await api.get("/tasks/analytics");
+      setAnalytics(data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load team analytics");
+    }
+  }
+
   useEffect(() => {
     fetchTasks();
   }, [status, debouncedSearch, page]);
+
+  useEffect(() => {
+    if (isAdmin) fetchMembers();
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) fetchAnalytics();
+    else setAnalytics(null);
+  }, [isAdmin]);
 
   useEffect(() => {
     setPage(1);
@@ -62,7 +97,14 @@ export default function Dashboard() {
 
   function startEdit(task) {
     setEditingTask(task);
-    setForm({ title: task.title, description: task.description || "", status: task.status });
+    setForm({
+      title: task.title,
+      description: task.description || "",
+      status: task.status,
+      assignedTo: task.assignedTo?._id || task.assignedTo?.id || "",
+      startDate: task.startDate ? task.startDate.slice(0, 10) : "",
+      endDate: task.endDate ? task.endDate.slice(0, 10) : ""
+    });
   }
 
   function resetForm() {
@@ -72,6 +114,10 @@ export default function Dashboard() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+      setError("End date cannot be before start date");
+      return;
+    }
     setSaving(true);
     setError("");
 
@@ -111,6 +157,15 @@ export default function Dashboard() {
     }
   }
 
+  async function updateCollaboration(task, updates) {
+    try {
+      await api.patch(`/tasks/${task._id}`, updates);
+      await fetchTasks();
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not update task collaboration");
+    }
+  }
+
   return (
     <main className="dashboard-shell">
       <header className="topbar">
@@ -119,12 +174,18 @@ export default function Dashboard() {
             <ListTodo size={24} />
           </div>
           <div>
-            <p className="eyebrow">Workspace</p>
-            <h1>Task Management</h1>
+            <p className="eyebrow">{isAdmin ? "Admin workspace" : "My workspace"}</p>
+            <h2>{isAdmin ? "Team task management" : "My assigned tasks"}</h2>
           </div>
         </div>
         <div className="user-actions">
-          <span className="user-badge">{user.name}</span>
+          {isAdmin && <MemberInvite
+            onMemberAdded={(member) => setMembers((current) => [...current, member].sort((a, b) => a.name.localeCompare(b.name)))}
+          />}
+          <button className="user-badge user-button" type="button" aria-label={`Signed in as ${user.name}`}>
+            {user.name} · {isAdmin ? "Admin" : "User"}
+          </button>
+          <NotificationBell />
           <button className="ghost-button icon-button" onClick={logout} type="button">
             <LogOut size={17} aria-hidden="true" />
             Logout
@@ -132,53 +193,34 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <section className="summary-grid" aria-label="Task summary">
-        <div className="summary-card summary-total">
-          <div className="summary-icon" aria-hidden="true">
-            <ListTodo size={20} />
-          </div>
-          <span>Total visible</span>
-          <strong>{visibleTotal}</strong>
-          <small>{completionRate}% complete</small>
-        </div>
-        <div className="summary-card">
-          <div className="summary-icon pending-icon" aria-hidden="true">
-            <Clock3 size={20} />
-          </div>
-          <span>Pending</span>
-          <strong>{summary.pending}</strong>
-        </div>
-        <div className="summary-card">
-          <div className="summary-icon progress-icon" aria-hidden="true">
-            <TimerReset size={20} />
-          </div>
-          <span>In progress</span>
-          <strong>{summary["in-progress"]}</strong>
-        </div>
-        <div className="summary-card">
-          <div className="summary-icon completed-icon" aria-hidden="true">
-            <CheckCircle2 size={20} />
-          </div>
-          <span>Completed</span>
-          <strong>{summary.completed}</strong>
-        </div>
-      </section>
+      <TaskSummary isAdmin={isAdmin} analytics={analytics} summary={summary} visibleTotal={visibleTotal} completionRate={completionRate} />
 
-      <section className="workspace-grid">
-        <TaskForm
-          form={form}
-          setForm={setForm}
-          editingTask={editingTask}
-          saving={saving}
-          onCancel={resetForm}
-          onSubmit={handleSubmit}
-        />
+      <section className={`workspace-grid ${isAdmin ? "admin-workspace" : "user-workspace"}`}>
+        {isAdmin && <div className="task-sidebar">
+          <TaskForm
+            form={form}
+            setForm={setForm}
+            members={members}
+            isAdmin={isAdmin}
+            editingTask={editingTask}
+            saving={saving}
+            onCancel={resetForm}
+            onSubmit={handleSubmit}
+          />
+          <UserManager
+            members={members}
+            onMemberUpdated={(updatedMember) =>
+              setMembers((current) => current.map((member) => member.id === updatedMember.id ? updatedMember : member))
+            }
+          />
+          <TeamProductivity productivity={analytics?.productivity} />
+        </div>}
 
         <section className="task-panel">
           <div className="panel-heading">
             <div>
               <p className="eyebrow">Task queue</p>
-              <h2>Current work</h2>
+              <h3>Current work</h3>
             </div>
             <span className="result-count">{pagination.total} tasks</span>
           </div>
@@ -195,9 +237,11 @@ export default function Dashboard() {
             </div>
             <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
               <option value="all">All status</option>
+              <option value="todo">To Do</option>
               <option value="pending">Pending</option>
               <option value="in-progress">In progress</option>
               <option value="completed">Completed</option>
+              <option value="overdue">Overdue</option>
             </select>
           </div>
 
@@ -206,9 +250,11 @@ export default function Dashboard() {
           <TaskList
             tasks={tasks}
             loading={loading}
+            canManage={isAdmin}
             onEdit={startEdit}
             onDelete={handleDelete}
             onStatusChange={quickStatus}
+            onCollaborate={updateCollaboration}
           />
           {pagination.totalPages > 1 && (
             <div className="pagination">

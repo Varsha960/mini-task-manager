@@ -27,6 +27,17 @@ const userSchema = new mongoose.Schema(
         message: getPasswordRequirementsMessage
       },
       select: false
+    },
+    role: {
+      type: String,
+      enum: ["ADMIN", "NORMAL_USER"],
+      default: "NORMAL_USER"
+    },
+    isActive: { type: Boolean, default: true },
+    invitedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
     }
   },
   { timestamps: true }

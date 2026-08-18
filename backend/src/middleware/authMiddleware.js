@@ -13,7 +13,7 @@ async function protect(req, res, next) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(decoded.id);
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return res.status(401).json({ message: "User no longer exists" });
     }
 
@@ -24,5 +24,11 @@ async function protect(req, res, next) {
   }
 }
 
-module.exports = { protect };
+function requireAdmin(req, res, next) {
+  if (req.user.role !== "ADMIN") {
+    return res.status(403).json({ message: "Admin access is required" });
+  }
+  next();
+}
 
+module.exports = { protect, requireAdmin };

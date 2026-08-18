@@ -76,8 +76,8 @@ export default function AuthPage() {
             <label>
               Name
               <div className="input-with-icon" style={iconWrapStyle}>
-                <UserRound size={17} aria-hidden="true" />
-                <input name="name" value={form.name} onChange={updateField} placeholder="Your name" required style={inputStyle} />
+                {/* <UserRound size={17} aria-hidden="true" /> */}
+                <input name="name" value={form.name} onChange={updateField}  required style={inputStyle} />
               </div>
             </label>
           )}
@@ -85,21 +85,20 @@ export default function AuthPage() {
           <label>
             Email
             <div className="input-with-icon" style={iconWrapStyle}>
-              <Mail size={17} aria-hidden="true" />
-              <input name="email" type="email" value={form.email} onChange={updateField} placeholder="you@example.com" required style={inputStyle} />
+              {/* <Mail size={17} aria-hidden="true" /> */}
+              <input name="email" type="email" value={form.email} onChange={updateField} required style={inputStyle} />
             </div>
           </label>
 
           <label>
             Password
             <div className="input-with-icon password-field" style={iconWrapStyle}>
-              <LockKeyhole size={17} aria-hidden="true" />
+              {/* <LockKeyhole size={17} aria-hidden="true" /> */}
               <input
                 name="password"
                 type={showPassword ? "text" : "password"}
                 value={form.password}
                 onChange={updateField}
-                placeholder="Minimum 8 characters"
                 minLength={8}
                 required
                 style={inputStyle}
